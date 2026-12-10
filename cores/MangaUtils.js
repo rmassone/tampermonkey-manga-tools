@@ -14,7 +14,7 @@
           timeout: 30000,
           onload: res => (res.status >= 200 && res.status < 300 && res.response) ? resolve(res.response) : reject(new Error(`HTTP ${res.status}`)),
           onerror: () => reject(new Error("Network data download error")),
-          ontimeout: () => reject(new Error("Data download timeout")}
+          ontimeout: () => reject(new Error("Data download timeout"))
         });
       });
     },
