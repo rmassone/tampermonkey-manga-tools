@@ -5,7 +5,7 @@
   class PureZipWriter {
     constructor() { this.files = []; }
     addFile(filename, uint8Array) { this.files.push({ name: filename, data: uint8Array }); }
-    
+
     static crc32(data) {
       let crc = -1;
       for (let i = 0; i < data.length; i++) {
@@ -62,7 +62,7 @@
       return new Blob(parts, { type: 'application/zip' });
     }
 
-    // TÍCH HỢP HÀM TẢI FILE TỰ ĐỘNG (DÙNG CHUNG CHO MỌI WEB)
+    // INTEGRATED AUTOMATIC FILE DOWNLOAD (SHARED ACROSS ALL WEBSITES)
     download(fileName) {
       const blob = this.generateBlob();
       const url = URL.createObjectURL(blob);
