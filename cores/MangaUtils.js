@@ -3,7 +3,7 @@
   'use strict';
 
   const MangaUtils = {
-    // 1. Tải ArrayBuffer bằng GM_xmlhttpRequest (Vượt mọi rào cản CORS)
+    // 1. Fetch ArrayBuffer using GM_xmlhttpRequest (bypasses CORS restrictions)
     fetchBuffer: function(url, headers = {}) {
       return new Promise((resolve, reject) => {
         GM_xmlhttpRequest({
@@ -13,13 +13,13 @@
           headers: { "Referer": location.href, ...headers },
           timeout: 30000,
           onload: res => (res.status >= 200 && res.status < 300 && res.response) ? resolve(res.response) : reject(new Error(`HTTP ${res.status}`)),
-          onerror: () => reject(new Error("Lỗi tải dữ liệu mạng")),
-          ontimeout: () => reject(new Error("Timeout tải dữ liệu"))
+          onerror: () => reject(new Error("Network data download error")),
+          ontimeout: () => reject(new Error("Data download timeout")}
         });
       });
     },
 
-    // 2. Nhận diện định dạng thực tế từ chữ ký nhị phân Magic Bytes
+    // 2. Detect the actual format from binary Magic Bytes signatures
     detectMimeType: function(bufferOrArray) {
       if (!bufferOrArray) return 'image/jpeg';
       const u = bufferOrArray instanceof Uint8Array ? bufferOrArray : new Uint8Array(bufferOrArray);
@@ -41,7 +41,7 @@
       return 'jpg';
     },
 
-    // 3. Chuẩn hóa giải mã ảnh đồ họa (createImageBitmap + Zero Color Loss)
+    // 3. Standardize image decoding (createImageBitmap + Zero Color Loss)
     loadImage: async function(bufferOrBlob, fallbackMime = 'image/jpeg') {
       let blob;
       if (bufferOrBlob instanceof Blob) {
@@ -60,7 +60,7 @@
         blob = new Blob([bufferOrBlob], { type: mime });
       }
 
-      // Ưu tiên số 1: createImageBitmap khóa cứng colorSpaceConversion
+      // Priority 1: createImageBitmap with hard-locked colorSpaceConversion
       if (typeof createImageBitmap === 'function') {
         try {
           const bitmap = await createImageBitmap(blob, {
@@ -90,7 +90,7 @@
         }
       }
 
-      // Dự phòng an toàn: new Image()
+      // Safe fallback: new Image()
       return new Promise((resolve, reject) => {
         const objUrl = URL.createObjectURL(blob);
         const img = new Image();
@@ -107,7 +107,7 @@
       });
     },
 
-    // 4. Quản lý Worker Pool tải song song
+    // 4. Manage parallel download worker pool
     runParallelQueue: async function(tasks, limit, onProgress) {
       const results = new Array(tasks.length);
       let completed = 0;
