@@ -3,7 +3,7 @@
 // @namespace    https://github.com/minh282906/tampermonkey-manga-tools
 // @version      2.0.0
 // @icon         https://www.amazon.co.jp/favicon.ico
-// @description  Tải manga trên Amazon Kindle Web Reader.
+// @description  Download manga from the Amazon Kindle Web Reader.
 // @author       anonymous & AI
 // @match        https://read.amazon.co.jp/manga/*
 // @match        https://read.amazon.co.jp/sample/*
@@ -20,11 +20,11 @@
 // @grant        GM_xmlhttpRequest
 // @connect      *
 //
-// --- TỰ ĐỘNG TẢI VÀ UPDATE PHIÊN BẢN ---
+// --- AUTOMATIC VERSION DOWNLOAD AND UPDATE ---
 // @updateURL    https://raw.githubusercontent.com/minh282906/tampermonkey-manga-tools/main/scripts/AmazonDownloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/minh282906/tampermonkey-manga-tools/main/scripts/AmazonDownloader.user.js
 //
-// --- TỰ ĐỘNG NẠP KHI CÀI ĐẶT ĐỘC LẬP QUA JSDELIVR ---
+// --- AUTOMATIC LOADING FOR STANDALONE JSDELIVR INSTALLS ---
 // @require      https://cdn.jsdelivr.net/gh/minh282906/tampermonkey-manga-tools@main/cores/PureZipWriter.js
 // @require      https://cdn.jsdelivr.net/gh/minh282906/tampermonkey-manga-tools@main/cores/UniversalUI.js
 // @require      https://cdn.jsdelivr.net/gh/minh282906/tampermonkey-manga-tools@main/cores/RouteWatcher.js
@@ -35,19 +35,19 @@
   'use strict';
 
   /* =========================================================================
-   * CẤU HÌNH HỆ THỐNG
+   * SYSTEM CONFIGURATION
    * ========================================================================= */
   const CONFIG = {
-    NAV_BATCH_SIZE: 6,     // Số trang gom cụm trong mỗi lệnh createNavigationOptions
-    OPERATION_TIMEOUT: 60000 // Timeout tối đa chờ giải mã 1 trang (ms)
+    NAV_BATCH_SIZE: 6,     // Number of pages grouped by each createNavigationOptions call
+    OPERATION_TIMEOUT: 60000 // Maximum timeout for decrypting one page (ms)
   };
 
   const WIN = typeof unsafeWindow === "undefined" ? window : unsafeWindow;
   const DOC = WIN.document;
   const sleep = ms => new Promise(resolve => WIN.setTimeout(resolve, ms));
 
-  // 1. Nếu đang ở Trang Mẹ (www.amazon) -> Đứng chờ nhận file ZIP từ Iframe để tải xuống ổ cứng!
-  if (WIN.top === WIN.self && !WIN.location.hostname.includes('read.amazon')) {    
+  // 1. When on the parent page (www.amazon), wait for the ZIP file from the iframe and download it to disk!
+  if (WIN.top === WIN.self && !WIN.location.hostname.includes('read.amazon')) {
     WIN.addEventListener('message', (e) => {
       if (e.data?.action === 'AMAZON_KINDLE_DOWNLOAD' && e.data.buffer) {
         const blob = new Blob([e.data.buffer], { type: 'application/zip' });
@@ -61,7 +61,7 @@
         setTimeout(() => URL.revokeObjectURL(url), 60000);
       }
     });
-    return; // Dừng lại ở trang mẹ, không hiện UI rác!
+    return; // Stop on the parent page; do not show extra UI!
   }
 
   const state = {
@@ -76,7 +76,7 @@
   };
 
   /* =========================================================================
-   * 1. GIAO DIỆN UNIVERSAL UI CHUẨN 2 TẦNG
+   * 1. STANDARD TWO-LAYER UNIVERSAL UI
    * ========================================================================= */
   function getUI() {
     if (state.ui) return state.ui;
@@ -118,7 +118,7 @@
   }
 
   /* =========================================================================
-   * 2. BỘ HỖ TRỢ XỬ LÝ CHUỖI, URL & METADATA
+   * 2. STRING, URL & METADATA HELPERS
    * ========================================================================= */
   function getAsin() {
     try {
@@ -160,7 +160,7 @@
 
       bookTitle = cleanString(bookTitle);
 
-      // Tách tự động tên truyện và số tập/chương: 第...巻, 第...話, Vol..., Chapter...
+      // Automatically split the story title and volume/chapter number: 第...巻, 第...話, Vol..., Chapter...
       const m = bookTitle.match(/^(.*?)(?:[\s\u3000]+)((?:第\s*[0-9０-９一二三四五六七八九十百千万]+[巻話回].*)|(?:Vol|Volume|Chapter|Ch)\.?\s*\d+.*)$/i);
       if (m) {
         const s = cleanString(m[1]);
@@ -175,10 +175,10 @@
   }
 
   /* =========================================================================
-   * 3. REACT FIBER TRAVERSAL (BẮT RUNTIME KARAMEL TRONG 0MS)
+   * 3. REACT FIBER TRAVERSAL (LOCATE THE KARAMEL RUNTIME IN 0MS)
    * ========================================================================= */
   function findRuntime() {
-    // Ưu tiên quét các thẻ thực sự chứa React Fiber của Karamel
+    // Prioritize elements that actually contain Karamel's React Fiber
     const candidates = [
       DOC.getElementById('reader'),
       DOC.getElementById('renderer-container'),
@@ -189,10 +189,10 @@
 
     for (const root of candidates) {
       const fiberKey = Object.keys(root).find(name => name.startsWith('__reactContainer') || name.startsWith('__reactFiber'));
-      if (!fiberKey) continue; // Bỏ qua nếu thẻ này không có React Fiber, tìm tiếp thẻ khác!
+      if (!fiberKey) continue; // Skip elements without React Fiber and check the next one!
 
-      const fiber = root?._reactRootContainer?._internalRoot?.current 
-                 || root?.[fiberKey]?.stateNode?.current 
+      const fiber = root?._reactRootContainer?._internalRoot?.current
+                 || root?.[fiberKey]?.stateNode?.current
                  || root?.[fiberKey];
 
       if (!fiber) continue;
@@ -229,7 +229,7 @@
         const locations = client.getLocationMap?.()?.locations;
         if (Array.isArray(locations) && locations.length > 0) {
           const isSample = WIN.location.pathname.includes('/sample/');
-          // Sample: trừ 1 trang HTML mua hàng ở cuối -> hiện đúng 37! Purchased: giữ nguyên!
+          // Sample: subtract the final purchase HTML page to show exactly 37! Purchased: keep the original count!
           return isSample ? (locations.length - 1) : locations.length;
         }
       }
@@ -238,7 +238,7 @@
   }
 
   /* =========================================================================
-   * 4. BÓC TÁCH MẢNG ID ẢNH (BREADTH-FIRST SEARCH GIỮ NGUYÊN THỨ TỰ TRANG)
+   * 4. EXTRACT IMAGE ID ARRAYS (BREADTH-FIRST SEARCH PRESERVES PAGE ORDER)
    * ========================================================================= */
   function extractImageReferences(page) {
     const refs = [];
@@ -270,7 +270,7 @@
   }
 
   /* =========================================================================
-   * 5. TIẾN TRÌNH TẢI CHÍNH (IN-MEMORY NATIVE DECRYPT & ZERO-COPY ZIP)
+   * 5. MAIN DOWNLOAD PROCESS (IN-MEMORY NATIVE DECRYPTION & ZERO-COPY ZIP)
    * ========================================================================= */
   async function startDownload() {
     if (state.running) return;
@@ -278,7 +278,7 @@
 
     const runtime = state.runtime || findRuntime();
     if (!runtime) {
-      if (ui) ui.updateProgress({ status: "Lỗi: Không tìm thấy Kindle reader runtime." });
+      if (ui) ui.updateProgress({ status: "Error: Kindle reader runtime not found." });
       return;
     }
 
@@ -288,22 +288,22 @@
     try {
       const { reader, factory, controller } = runtime;
       const { asin, revision } = reader.options;
-      const metadata = await withTimeout(Promise.resolve(reader.client.getMetadata()), 15000, "Timeout đọc Metadata.");
+      const metadata = await withTimeout(Promise.resolve(reader.client.getMetadata()), 15000, "Metadata read timed out.");
 
       const firstPos = metadata.firstPositionId;
       const lastPos = metadata.lastPositionId;
       if (!Number.isSafeInteger(firstPos) || !Number.isSafeInteger(lastPos) || firstPos < 0 || lastPos < firstPos) {
-        throw new Error("Reader không cung cấp phạm vi vị trí hợp lệ.");
+        throw new Error("Reader did not provide a valid position range.");
       }
 
       const totalEstimated = state.totalImages || getEstimatedTotalPages(runtime) || (lastPos - firstPos + 1);
-      if (ui) ui.updateProgress({ completed: 0, total: totalEstimated, status: "Đang tải..." });
+      if (ui) ui.updateProgress({ completed: 0, total: totalEstimated, status: "Downloading..." });
 
       const ZipClass = window.PureZipWriter || globalThis.PureZipWriter;
       const Utils = window.MangaUtils || globalThis.MangaUtils;
       const zip = new ZipClass();
 
-      // Đính kèm file định danh ASIN
+      // Attach an ASIN identifier file
       zip.addFile(`${asin}.txt`, new Uint8Array(0));
 
       const settings = { ...controller.getRenderSettings() };
@@ -319,23 +319,23 @@
           providers = await withTimeout(
             factory.get(asin, revision, navigation, settings),
             CONFIG.OPERATION_TIMEOUT,
-            `Timeout tải gói tin tại vị trí ${cursor}.`
+            `Timed out loading data packet at position ${cursor}.`
           );
         } catch (err) {
-          throw new Error(`Không tải được dữ liệu tại vị trí ${cursor}: ${err?.message}`);
+          throw new Error(`Could not load data at position ${cursor}: ${err?.message}`);
         }
 
         if (!Array.isArray(providers) || !providers.length) {
           break;
         }
 
-        // Đọc cấu trúc từng trang trong batch
+        // Read the structure of each page in the batch
         const pagesData = await Promise.all(providers.map(async (provider) => ({
           provider,
-          page: await withTimeout(provider.getPage(), 20000, "Timeout đọc thông tin trang.")
+          page: await withTimeout(provider.getPage(), 20000, "Timed out reading page information.")
         })));
 
-        // Sắp xếp tăng dần theo startPositionId để bảo tồn 100% thứ tự đọc
+        // Sort by startPositionId to preserve reading order 100%
         pagesData.sort((a, b) => (Number(a.page?.startPositionId) || 0) - (Number(b.page?.startPositionId) || 0));
 
         let end = cursor - 1;
@@ -347,21 +347,21 @@
             if (seenRefs.has(ref)) continue;
             seenRefs.add(ref);
 
-            // GỌI NATIVE DECRYPTION: Kindle runtime tự tải CDN và tự giải mã qua imageDecipher trong RAM
+            // Native decryption: Kindle runtime downloads from the CDN and decrypts via imageDecipher in RAM
             const blob = await withTimeout(
               provider.getImage(ref),
               CONFIG.OPERATION_TIMEOUT,
-              `Timeout giải mã ảnh ${ref}.`
+              `Timed out decrypting image ${ref}.`
             );
 
             if (!blob || blob.size === 0) {
-              throw new Error(`Ảnh giải mã ${ref} bị rỗng.`);
+              throw new Error(`Decrypted image ${ref} is empty.`);
             }
 
             const arrayBuffer = await blob.arrayBuffer();
             const uint8 = new Uint8Array(arrayBuffer);
 
-            // Nhận diện đuôi mở rộng thực tế qua Magic Bytes (JPEG, PNG, WEBP)
+            // Detect the actual extension through Magic Bytes (JPEG, PNG, WEBP)
             const ext = Utils.detectExt(arrayBuffer);
 
             completed++;
@@ -372,7 +372,7 @@
               ui.updateProgress({
                 completed,
                 total: displayTotal,
-                status: "Đang tải..."
+                status: "Downloading..."
               });
             }
           }
@@ -383,7 +383,7 @@
         }
 
         if (end < cursor) {
-          // Tránh vòng lặp vô tận nếu reader không tịnh tiến được vị trí
+          // Prevent an infinite loop if the reader cannot advance the position
           cursor += 1;
         } else {
           cursor = end + 1;
@@ -391,18 +391,18 @@
       }
 
       if (completed === 0) {
-        throw new Error("Không giải mã được bất kỳ ảnh nào trong cuốn sách.");
+        throw new Error("Could not decrypt any images in the book.");
       }
 
-      if (ui) ui.updateProgress({ completed, total: completed, status: "Đang đóng gói file ZIP..." });
+      if (ui) ui.updateProgress({ completed, total: completed, status: "Packaging ZIP file..." });
       await sleep(50);
 
-      // Đặt tên ZIP chuẩn: [Tên Truyện] - [Tên Tập].zip
+      // Standard ZIP name: [Story Title] - [Volume Title].zip
       const finalTitle = getCleanTitle(metadata);
       const zipName = `${finalTitle}.zip`;
       const blob = zip.generateBlob();
 
-      // Nếu đang trong Iframe đọc thử -> Chuyển sang mảng byte và bắn sang trang mẹ www.amazon
+      // If inside an iframe, send the byte array to the www.amazon parent page
       if (WIN.top !== WIN.self) {
         try {
           const buf = await blob.arrayBuffer();
@@ -414,18 +414,18 @@
         } catch (postErr) {
         }
       } else {
-        // Bản Purchased toàn màn hình -> tải trực tiếp
+        // Purchased full-screen edition: download directly
         zip.download(zipName);
       }
 
       if (ui) {
-        ui.updateProgress({ completed, total: completed, status: "Hoàn tất." });
+        ui.updateProgress({ completed, total: completed, status: "Complete." });
         ui.setBusy(false);
       }
     } catch (err) {
       console.error("[amazon-dl] Download error:", err);
       if (ui) {
-        ui.updateProgress({ status: "Lỗi: " + (err?.message || err) });
+        ui.updateProgress({ status: "Error: " + (err?.message || err) });
       }
     } finally {
       state.running = false;
@@ -433,7 +433,7 @@
   }
 
   /* =========================================================================
-   * 6. KHỞI CHẠY & THEO DÕI ĐIỀU HƯỚNG SPA
+   * 6. INITIALIZATION & SPA ROUTE TRACKING
    * ========================================================================= */
   async function boot() {
     while (!DOC.body) await sleep(20);
@@ -447,11 +447,11 @@
     if (ui?.panel) {
       ui.panel.style.display = "block";
       ui.setBusy(true);
-      ui.updateProgress({ completed: 0, total: 0, status: "Đang kiểm tra..." });
+      ui.updateProgress({ completed: 0, total: 0, status: "Checking..." });
     }
 
     try {
-      // 1. Polling tìm React Fiber Runtime & KIÊN NHẪN CHỜ ĐỢT RENDER ĐẦU TIÊN
+      // 1. Poll for the React Fiber runtime and patiently wait for the first render
       let runtime = null;
       let metadata = null;
 
@@ -459,20 +459,20 @@
         runtime = findRuntime();
         if (runtime?.reader?.client) {
           try {
-            // Thử lấy metadata, nếu Kindle chưa render xong nó sẽ văng lỗi vào catch và tiếp tục đợi
+            // Try to read metadata; if Kindle is not fully rendered, catch the error and keep waiting
             metadata = await runtime.reader.client.getMetadata();
             if (metadata && metadata.firstPositionId !== undefined) {
-              break; // ĐÃ RENDER XONG VÀ CÓ METADATA!
+              break; // Render complete and metadata available!
             }
           } catch (metaErr) {
-            // Nuốt lỗi "Metadata is not available before rendering" khi web đang dựng trang
+            // Ignore "Metadata is not available before rendering" while the page is being built
           }
         }
         await sleep(300);
       }
 
       if (!runtime || !metadata) {
-        throw new Error("Chưa nhận diện được Kindle reader. Vui lòng chờ sách nạp xong.");
+        throw new Error("Kindle reader was not detected. Please wait for the book to finish loading.");
       }
 
       state.runtime = runtime;
@@ -480,14 +480,14 @@
       const { reader, factory, controller } = runtime;
       const { asin, revision } = reader.options;
 
-      // 2. Đếm số trang dự kiến
+      // 2. Count estimated pages
       const totalEstimated = getEstimatedTotalPages(runtime) || (metadata.lastPositionId ? (metadata.lastPositionId - metadata.firstPositionId + 1) : 0);
       state.totalImages = totalEstimated;
 
-      // 3. SOI MAGIC BYTES TRANG 1 QUA IN-MEMORY NATIVE CALL:
+      // 3. Inspect page 1's Magic Bytes through an in-memory native call
       const settings = { ...controller.getRenderSettings() };
       const navFirst = controller.createNavigationOptions(metadata.firstPositionId, 0, 'Forward', 1);
-      const providers = await withTimeout(factory.get(asin, revision, navFirst, settings), 15000, "Timeout nạp trang 1.");
+      const providers = await withTimeout(factory.get(asin, revision, navFirst, settings), 15000, "Timed out loading page 1.");
 
       let realExt = null;
       if (Array.isArray(providers) && providers.length > 0) {
@@ -508,7 +508,7 @@
         ui.updateProgress({
           completed: 0,
           total: totalEstimated || 1,
-          status: "Sẵn sàng.",
+          status: "Ready.",
           format: realExt
         });
         ui.setBusy(false);
@@ -516,7 +516,7 @@
     } catch (err) {
       console.error("[amazon-dl] Boot error:", err);
       if (ui) {
-        ui.updateProgress({ status: "Lỗi: " + (err?.message || "Không thể tải trang.") });
+        ui.updateProgress({ status: "Error: " + (err?.message || "Unable to load the page.") });
       }
     }
   }
@@ -547,7 +547,7 @@
       const ui = getUI();
       if (ui) {
         ui.setBusy(true);
-        ui.updateProgress({ completed: 0, total: 0, status: "Đang kiểm tra..." });
+        ui.updateProgress({ completed: 0, total: 0, status: "Checking..." });
       }
       boot();
     });
