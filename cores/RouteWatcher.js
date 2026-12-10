@@ -15,7 +15,7 @@
       }
     };
 
-    // Bắt sự kiện chuyển trang ngầm (SPA History Push/Replace)
+    // Detect implicit page changes (SPA History Push/Replace)
     const origPush = window.history.pushState;
     window.history.pushState = function(...args) {
       origPush.apply(this, args);
@@ -28,11 +28,11 @@
       checkUrl();
     };
 
-    // Bắt sự kiện nút Back/Forward và đổi Hash (#)
+    // Detect Back/Forward buttons and hash changes (#)
     window.addEventListener("popstate", checkUrl);
     window.addEventListener("hashchange", checkUrl);
 
-    // Dự phòng Polling kiểm tra mỗi 500ms
+    // Polling fallback to check every 500ms
     window.setInterval(checkUrl, 500);
   }
 
